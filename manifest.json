@@ -1,0 +1,15 @@
+{
+  "background_color": "#ffffff",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "ChessAdventureAcademy",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "ChessAcademy",
+  "start_url": "/",
+  "theme_color": "#ffffff",
+  "description": "Chess tutor app",
+  "categories": [
+    "games"
+  ]
+}
