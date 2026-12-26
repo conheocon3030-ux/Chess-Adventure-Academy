@@ -1,7 +1,13 @@
 {
-  "background_color": "#ffffff",
-  "dir": "ltr",
+  "name": "Chess Adventure Academy",
+  "short_name": "ChessAcademy",
+  "start_url": "/https://conheocon3030-ux.github.io/Chess-Adventure-Academy/",
   "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "description": "Chess tutor app",
+  "dir": "ltr",
+  
   "icons": [
     {
       "src": "/icon.png",
@@ -9,13 +15,10 @@
       "type": "image/png"
     }
   ],
-  "name": "ChessAdventureAcademy",
+  
   "orientation": "any",
   "scope": "/",
-  "short_name": "ChessAcademy",
-  "start_url": "/https://conheocon3030-ux.github.io/Chess-Adventure-Academy/",
-  "theme_color": "#ffffff",
-  "description": "Chess tutor app",
+  
   "lang": "en",
   "categories": [
     "games"
