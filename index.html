@@ -1,0 +1,106 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Chess Adventure Academy</title>
+<meta name="claude:search" content="A colorful children's chess tutor with lessons, puzzles and a computer opponent. Learners earn stars and badges with an owl coach, and a parent view shows progress.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#dff3ff;--card:#fff;--ink:#23305c;--a:#ff8a3d;--l:#ffe9b8;--d:#5bb58a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#151b36;--card:#232c52;--ink:#f1f4ff}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#151b36;--card:#232c52;--ink:#f1f4ff}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px Fredoka,system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:12px}h1{margin:4px 0;font-size:1.7rem}h2,h3{margin:6px 0}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:3px solid var(--a);border-radius:14px;padding:6px 12px;margin:3px}
+button{cursor:pointer}button.on{background:var(--a);color:#23305c}
+.cols{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.cols>*{flex:1 1 300px;min-width:0}
+.card{background:var(--card);border-radius:20px;padding:12px;margin-bottom:10px}
+.board{display:grid;grid-template-columns:repeat(8,1fr);max-width:480px;border:6px solid var(--a);border-radius:12px;overflow:hidden}
+.board button{aspect-ratio:1;border:0;border-radius:0;margin:0;padding:0;position:relative;background:var(--l);font-size:min(9.5vw,46px);line-height:1;font-family:"Segoe UI Symbol",serif}
+.board button.dk{background:var(--d)}.board button.sel{background:#ffd23f}.board button.hint{box-shadow:inset 0 0 0 4px #e4376b}
+.board .w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 2px #000}.board .b{color:#1b1b2f}
+.board .dot:after{content:"";position:absolute;inset:38%;border-radius:50%;background:#e4376b}
+.board small{position:absolute;left:2px;bottom:1px;font:10px sans-serif;color:#23305c}
+.coach{display:flex;gap:10px;align-items:center}.owl{font-size:46px;animation:hop .5s 2}@keyframes hop{50%{transform:translateY(-8px)}}
+@media(prefers-reduced-motion:reduce){.owl{animation:none}}
+table{border-collapse:collapse;width:100%}td,th{padding:6px;text-align:left;border-bottom:1px solid var(--a);vertical-align:top}.scroll{overflow-x:auto}
+</style></head><body><main id="app">Loading… (needs an internet connection)</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+const h=React.createElement,{useState,useEffect}=React;
+/* ===== CURRICULUM: add lessons here. p = puzzle; ok = accepted moves, or "mate" ===== */
+const L=(lv,id,title,steps,fen,task,ok,hint,why)=>({lv,id,title,steps,fen,task,ok,hint,why});
+const LEVELS=["Board and pieces","How pieces move","Check and checkmate","Castling and en passant","Basic tactics","Opening principles","King and pawn endgames","Intermediate strategies"];
+const LESSONS=[
+L(1,"board","Square names",["The board has 64 squares. Columns are files (a to h). Rows are ranks (1 to 8).","Each square is named by its file then its rank, like a1. Each side starts with a king, queen, 2 rooks, 2 bishops, 2 knights and 8 pawns."],"4k3/8/8/8/8/8/8/R3K3 w - - 0 1","Move your rook from a1 to a8.",["a1a8"],"Go straight up the a-file.","a8 is file a, rank 8. You found it!"),
+L(2,"move","The jumping knight",["Rooks move straight, bishops diagonally, and the queen does both. The king steps one square.","Knights move in an L shape and can jump. Pawns go forward but capture diagonally."],"4k3/8/8/8/8/8/8/1N2K3 w - - 0 1","Jump your knight to c3.",["b1c3"],"Two squares up, one to the side.","That is a perfect L shape."),
+L(3,"backrank","Back-rank mate",["Check means the king is attacked. You must move it, block, or capture the attacker.","Checkmate means there is no way to escape check. Stalemate means no legal move but no check: a draw."],"6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1","Checkmate in one move!","mate","The black king is trapped behind its own pawns.","The rook attacks the whole back rank and the pawns block every escape."),
+L(3,"qmate","Queen and king team up",["Your king can help your queen trap the enemy king."],"7k/8/6K1/8/8/8/8/Q7 w - - 0 1","Checkmate in one move!","mate","Your king already guards g7 and h7.","The king has no safe square. Teamwork!"),
+L(3,"scholar","Attack f7",["At the start, f7 is weak because only the black king defends it. Watch for this on your own f2 too."],"r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4","Checkmate in one move!","mate","Your queen and bishop both aim at one pawn.","The bishop protects your queen, so the king cannot take it."),
+L(4,"castle","Castling",["Castling moves the king two squares toward a rook, and the rook hops over it.","Neither piece may have moved. The squares between must be empty. The king cannot castle out of, through, or into check."],"4k3/8/8/8/8/8/8/4K2R w K - 0 1","Castle your king.",["e1g1"],"Move the king two squares toward the rook.","Your king is tucked away and your rook joins the game."),
+L(4,"ep","En passant",["If an enemy pawn moves two squares and lands beside your pawn, you may capture it as if it moved one.","You can only do this on the very next move. Black has just played d7 to d5."],"4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1","Capture en passant.",["e5d6"],"Your pawn goes diagonally to d6.","The black pawn disappears. That is en passant!"),
+L(5,"fork","Forks",["A fork is one piece attacking two things at once. Knights are great at it."],"r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1","Fork the king and rook.",["d5c7"],"Find a square where the knight touches e8 and a8.","The king must move, then your knight can take the rook."),
+L(5,"pin","Pins",["A pinned piece cannot or should not move, because something more valuable is behind it."],"4k3/4q3/8/8/8/8/5K2/R7 w - - 0 1","Pin the queen to the king.",["a1e1"],"Put your rook on the same file, protected by your king.","The queen cannot leave the e-file. It can take your rook, but then your king takes the queen: a great trade."),
+L(5,"skewer","Skewers",["A skewer is a backwards pin: the valuable piece is in front and must move, leaving the one behind."],"4k2q/8/8/8/8/8/8/R5K1 w - - 0 1","Skewer the king and queen.",["a1a8"],"Check the king along the top row.","When the king steps aside, your rook takes the queen."),
+L(5,"disc","Discovered attacks",["Move one piece out of the way to reveal an attack from the piece behind it."],"3q2k1/5ppp/8/8/8/3B4/5PPP/3R2K1 w - - 0 1","Uncover your rook with a check.",["d3h7"],"Your bishop can give check and leave the d-file.","Black must answer the check, so your rook can capture the queen."),
+L(6,"center","Fight for the center",["In the opening: put a pawn in the center, develop knights and bishops, then castle.","Do not bring your queen out early or move the same piece again and again."],"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","Move a center pawn two squares.",["e2e4","d2d4"],"Look at the d and e pawns.","Your pawn controls the center and frees your pieces."),
+L(6,"develop","Develop a knight",["After 1.e4 e5, bring out a piece that does a job."],"rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2","Develop your king's knight toward the center.",["g1f3"],"The g1 knight wants to attack e5.","Nf3 develops, attacks e5 and helps you castle."),
+L(7,"oppo","King leads the pawn",["In pawn endings the king is a fighter. Lead with your king, then push the pawn.","Kings facing each other with one square between is called opposition."],"4k3/8/4K3/4P3/8/8/8/8 w - - 0 1","Step your king aside to help the pawn through.",["e6d6","e6f6"],"Move your king to d6 or f6.","Your king now guards the pawn's path to promotion."),
+L(7,"promo","Promotion",["A pawn that reaches the last rank becomes a queen, rook, bishop or knight."],"8/P6k/8/8/8/8/8/4K3 w - - 0 1","Promote your pawn.",["a7a8"],"One more step!","A brand new queen!"),
+L(8,"open","Rooks love open files",["An open file has no pawns. A rook there can travel deep into enemy land."],"6k1/pp3ppp/8/8/8/8/PP3PPP/R5K1 w - - 0 1","Put your rook on an open file.",["a1c1","a1d1","a1e1"],"Which columns have no pawns?","Your rook now has a clear road.")
+];
+const NAMES={p:"pawn",n:"knight",b:"bishop",r:"rook",q:"queen",k:"king"},VAL={p:1,n:3,b:3,r:5,q:9,k:0};
+const HOW={p:"Pawns step forward and capture one square diagonally.",n:"Knights jump in an L shape.",b:"Bishops move diagonally and cannot jump.",r:"Rooks move in straight lines and cannot jump.",q:"Queens move straight or diagonally and cannot jump.",k:"The king moves one square and may never step into check."};
+/* ===== COMPUTER PLAYER ===== */
+function score(g){let s=0;g.board().forEach((row,r)=>row.forEach((p,f)=>{if(p)s+=(p.color===g.turn()?1:-1)*(VAL[p.type]*100+(p.type!=="k"?14-2*(Math.abs(r-3.5)+Math.abs(f-3.5)):0))}));return s}
+const order=m=>m.sort((a,b)=>b.includes("x")-a.includes("x"));
+function search(g,d,a,b){const m=g.moves();if(!m.length)return g.in_check()?-1e5-d:0;if(!d)return score(g);for(const x of order(m)){g.move(x);const v=-search(g,d-1,-b,-a);g.undo();if(v>a)a=v;if(a>=b)break}return a}
+function pick(g,level){const m=g.moves();if(level==="Easy")return m[Math.random()*m.length|0];let best=-1e9,out;for(const x of order(m.sort(()=>Math.random()-.5))){g.move(x);const v=-search(g,level==="Hard"?2:1,-1e9,-best);g.undo();if(v>best){best=v;out=x}}return out}
+/* ===== EXPLANATIONS ===== */
+function illegal(g,from){const p=g.get(from);return g.in_check()?"Your king is in check. You must escape, block, or capture the attacker.":HOW[p.type]+" Also, no move may leave your own king in danger."}
+function risk(g,m){const c=g.moves({verbose:true}).filter(x=>x.to===m.to&&x.captured);if(g.in_stalemate())return "That is stalemate: the king is not in check but cannot move, so it is a draw.";if(!c.length)return "";g.move(c[0]);const back=g.moves({verbose:true}).some(x=>x.to===m.to);g.undo();const v=VAL[m.promotion||m.piece];if(!back||VAL[c[0].piece]<v&&c[0].piece!=="k")return "Careful! Your "+NAMES[m.promotion||m.piece]+" on "+m.to+" can be captured by a "+NAMES[c[0].piece]+".";return ""}
+/* ===== BOARD ===== */
+function Board({game,onMove,hint,say}){const[sel,setSel]=useState(null);useEffect(()=>setSel(null),[game.fen()]);
+const targets=sel?game.moves({square:sel,verbose:true}).map(m=>m.to):[];
+function tap(s){const p=game.get(s);if(p&&p.color===game.turn()){setSel(s);return}if(!sel)return;if(targets.includes(s))onMove(sel,s);else say(illegal(game,sel));setSel(null)}
+return h("div",{className:"board"},[8,7,6,5,4,3,2,1].flatMap(r=>[..."abcdefgh"].map((f,i)=>{const s=f+r,p=game.get(s);return h("button",{key:s,"aria-label":s+(p?" "+(p.color==="w"?"white ":"black ")+NAMES[p.type]:""),className:[(i+r)%2?"dk":"",sel===s?"sel":"",targets.includes(s)?"dot":"",hint===s?"hint":""].join(" "),onClick:()=>tap(s)},p&&h("span",{className:p.color},{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"}[p.type]+"\uFE0E"),(i===0||r===1)&&h("small",null,i===0&&r===1?"a1":i===0?r:f))})))}
+const Coach=({msg})=>h("div",{className:"card coach",role:"status"},h("span",{className:"owl",key:msg},"🦉"),h("div",null,msg));
+const Btn=(t,f,on)=>h("button",{key:t,className:on?"on":"",onClick:f},t);
+function Lesson({l,record,next}){const[step,setStep]=useState(0),[game,setGame]=useState(()=>new Chess(l.fen)),[msg,setMsg]=useState(l.steps[0]),[hints,setHints]=useState(0),[miss,setMiss]=useState(0),[done,setDone]=useState(false);
+const task=step>=l.steps.length;
+function move(from,to){const g=new Chess(l.fen),m=g.move({from,to,promotion:"q"});const good=l.ok==="mate"?g.in_checkmate():l.ok.includes(from+to);setGame(g);
+if(good){setDone(true);setMsg("Hooray! "+l.why);record(l,true,Math.max(1,3-miss-(hints>1?1:0)))}
+else{setMiss(miss+1);record(l,false);let why=risk(g,m);if(!why)why=l.ok==="mate"?(g.in_check()?"That is check, but the king can still escape, block or capture.":"That move does not attack the king, so it cannot be checkmate."):"That move is legal, but it does not do the job: "+l.task;setMsg("Good try! "+why+" Press Undo and try again.")}}
+const reset=()=>{setGame(new Chess(l.fen));setDone(false);setMsg("Your turn: "+l.task)};
+return h("div",{className:"cols"},h("div",null,h(Board,{game,say:setMsg,hint:hints>1&&l.ok!=="mate"?l.ok[0].slice(0,2):null,onMove:(a,b)=>{if(!task)setMsg("Read the lesson first, then press Next.");else if(!game.history().length)move(a,b)}})),
+h("div",null,h("h2",null,l.title),h("p",null,task?"Task: "+l.task:"Step "+(step+1)+" of "+l.steps.length),h(Coach,{msg}),
+!task?Btn("Next",()=>{setStep(step+1);setMsg(l.steps[step+1]||"Your turn: "+l.task)}):[Btn("Hint",()=>{setHints(hints+1);setMsg(l.hint)}),Btn("Undo",reset),Btn("Restart",()=>{reset();setStep(0);setHints(0);setMsg(l.steps[0])}),done&&Btn("Next lesson",next)]))}
+function Play({record}){const[game,setGame]=useState(()=>new Chess()),[,tick]=useState(0),[level,setLevel]=useState("Easy"),[promo,setPromo]=useState("q"),[msg,setMsg]=useState("You are White. Tap a piece, then a dot.");
+const redraw=()=>tick(n=>n+1),thinking=game.turn()==="b"&&!game.game_over();
+const end=g=>g.in_checkmate()?(g.turn()==="b"?"Checkmate, you win! Amazing!":"Checkmate. Good game! Look at how the king was trapped, then try again."):g.game_over()?"It is a draw.":"";
+useEffect(()=>{if(!thinking)return;const t=setTimeout(()=>{game.move(pick(game,level));if(game.game_over())setMsg(end(game));else if(game.in_check())setMsg("Check! Save your king.");redraw()},300);return()=>clearTimeout(t)},[game,game.fen(),level]);
+function move(from,to){if(thinking)return;const m=game.move({from,to,promotion:promo});const w=risk(game,m);setMsg(end(game)||w&&w+" You can press Undo."||"Nice move! Check what your opponent can capture.");if(game.in_checkmate())record(level);redraw()}
+function undo(){if(game.turn()==="w"&&game.history().length>1){game.undo();game.undo()}else game.undo();setMsg("Move taken back. Try another idea!");redraw()}
+return h("div",{className:"cols"},h("div",null,h(Board,{game,onMove:move,say:setMsg})),h("div",null,["Easy","Medium","Hard"].map(x=>Btn(x,()=>setLevel(x),x===level)),h(Coach,{msg:thinking?"Hmm, I am thinking…":msg}),Btn("Undo",undo),Btn("Restart",()=>{setGame(new Chess());setMsg("A fresh board. Fight for the center!")}),h("label",null," Promote to ",h("select",{value:promo,onChange:e=>setPromo(e.target.value)},["q","r","b","n"].map(x=>h("option",{key:x,value:x},NAMES[x])))),h("p",null,"Moves: "+(game.history().join(" ")||"none yet"))))}
+/* ===== PROGRESS ===== */
+const KEY="chess-academy-v1",fresh=()=>({done:{},right:0,wrong:0,weak:{},wins:0});
+const load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.kids[d.cur])return d}catch(e){}return{cur:"Player 1",kids:{"Player 1":fresh()}}};
+const stars=k=>Object.values(k.done).reduce((a,b)=>a+b,0),points=k=>stars(k)*10+k.wins*30;
+const rank=k=>["Pawn Explorer","Knight Adventurer","Bishop Scholar","Rook Guardian","Queen Champion"][Math.min(4,points(k)/120|0)];
+const badges=k=>[["🌱 First lesson",Object.keys(k.done).length>0],["⚔️ Tactician",["fork","pin","skewer","disc"].every(i=>k.done[i])],["👑 Mate master",["backrank","qmate","scholar"].every(i=>k.done[i])],["🏆 First win",k.wins>0],["🎓 Graduate",LESSONS.every(l=>k.done[l.id])]].filter(b=>b[1]).map(b=>b[0]);
+function App(){const[data,setData]=useState(load),[tab,setTab]=useState("Learn"),[id,setId]=useState(null),[name,setName]=useState("");
+useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}},[data]);
+const kid=data.kids[data.cur],change=f=>setData(d=>{const k=JSON.parse(JSON.stringify(d.kids[d.cur]));f(k);return{...d,kids:{...d.kids,[d.cur]:k}}});
+const record=(l,ok,s)=>change(k=>{if(ok){k.right++;k.done[l.id]=Math.max(s,k.done[l.id]||0)}else{k.wrong++;const t=LEVELS[l.lv-1];k.weak[t]=(k.weak[t]||0)+1}});
+const i=LESSONS.findIndex(l=>l.id===id),open=x=>setId(x);
+const add=()=>{const n=name.trim();if(n&&!Object.hasOwn(data.kids,n)&&n!=="__proto__"){setData({cur:n,kids:{...data.kids,[n]:fresh()}});setName("");setId(null)}};
+let body;
+if(tab==="Play")body=h(Play,{key:data.cur,record:()=>change(k=>k.wins++)});
+else if(tab==="Parents")body=h("div",{className:"card scroll"},h("h2",null,"Parent dashboard"),h("table",null,h("tbody",null,h("tr",null,["Child","Completed lessons","Accuracy","Needs practice","Wins"].map(x=>h("th",{key:x},x))),Object.entries(data.kids).map(([n,k])=>h("tr",{key:n},h("td",null,n),h("td",null,Object.keys(k.done).length+"/"+LESSONS.length+": "+(LESSONS.filter(l=>k.done[l.id]).map(l=>l.title).join(", ")||"none yet")),h("td",null,k.right+k.wrong?Math.round(100*k.right/(k.right+k.wrong))+"%":"–"),h("td",null,Object.entries(k.weak).sort((a,b)=>b[1]-a[1]).slice(0,3).map(w=>w[0]+" ("+w[1]+" misses)").join(", ")||"–"),h("td",null,k.wins))))),h("p",null,"Accuracy counts lesson puzzle attempts. Progress is saved in this browser only."));
+else if(i>=0)body=h("div",null,Btn("All lessons",()=>setId(null)),h(Lesson,{key:data.cur+id,l:LESSONS[i],record,next:()=>setId(LESSONS[i+1]?.id||null)}));
+else body=LEVELS.map((t,n)=>h("div",{className:"card",key:t},h("h3",null,"Level "+(n+1)+": "+t),LESSONS.filter(l=>l.lv===n+1).map(l=>Btn(l.title+" "+"⭐".repeat(kid.done[l.id]||0),()=>open(l.id)))));
+return h(React.Fragment,null,h("h1",null,"♞ Chess Adventure Academy"),
+h("div",null,h("select",{"aria-label":"Choose player",value:data.cur,onChange:e=>{setData({...data,cur:e.target.value});setId(null)}},Object.keys(data.kids).map(n=>h("option",{key:n},n))),h("input",{"aria-label":"New player name",placeholder:"New player",size:10,value:name,onChange:e=>setName(e.target.value)}),Btn("Add",add)),
+h("p",null,"⭐ "+stars(kid)+" stars, "+points(kid)+" points, "+rank(kid)+" "+badges(kid).join(" ")),
+h("nav",null,["Learn","Play","Parents"].map(x=>Btn(x,()=>setTab(x),x===tab))),body)}
+ReactDOM.createRoot(document.getElementById("app")).render(h(App));
+</script></body></html>
