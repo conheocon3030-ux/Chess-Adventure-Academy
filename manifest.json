@@ -6,9 +6,10 @@
   "orientation": "any",
   "scope": "/",
   "short_name": "ChessAcademy",
-  "start_url": "/",
+  "start_url": "/https://conheocon3030-ux.github.io/Chess-Adventure-Academy/",
   "theme_color": "#ffffff",
   "description": "Chess tutor app",
+  "lang": "en",
   "categories": [
     "games"
   ]
